@@ -289,6 +289,19 @@ fohmupw() {
 	fi
 }
 
+buzzheaviercom(){
+    [ $2 ] || err no input files.
+    if [ "$2" = --help ]; then
+        log \$ drop buzzheavier.com \<file\>
+        log upload normal file
+        jl
+        log \$ drop buzzheavier.com --help
+        log shows help message
+    else
+        curl -sS -T "$2" "https://w.buzzheavier.com/$(basename "$2")"
+    fi
+}
+
 main() {
 	if [ "$1" = "temp.sh" ]; then
         [ $(command -v curl) ] || err "curl" not found.
