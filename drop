@@ -252,18 +252,22 @@ gtrxacfi(){
     fi
 }
 
-vikingfilecom(){
+quax(){
     [ $2 ] || err no input files.
-    if [ "$3" --remoteurl ]; then
-        curl -X POST "https://upload.vikingfile.com" -F "link=$2" -F "user="
-    elif [ "$3" --help ]; then
-        log drop vikingfile.com \<file\>
-        log upload normal file to vikingfile.com
+    if [ "$2" = --help ]; then
+        log drop qu.ax \<file\>
+        log upload normal file to qu.ax
         jl
-        log drop vikingfile.com --help
+        log drop qu.ax \<file\> --expiry \<days\>
+        log upload file to qu.ax with a expire time
+        log default: permanent
+        jl
+        log drop qu.ax --help
         log shows help message
+    elif [ "$3" = --expiry ]; then
+        curl -X POST "https://qu.ax/upload.php" -F "files[]=@$2" -F "expiry=$4"
     else
-        curl -X POST "https://upload.vikingfile.com" -F "file=@$2" -F "user="
+        curl -X POST "https://qu.ax/upload.php" -F "files[]=@$2"
     fi
 }
 
@@ -301,9 +305,9 @@ main() {
     elif [ "$1" = "gtrxac.fi" ]; then
         [ $(command -v curl) ] || err "curl" not found.
         gtrxacfi $1 $2 $3 $4
-    elif [ "$1" = "vikingfile.com" ]; then
+    elif [ "$1" = "qu.ax" ]; then
         [ $(command -v curl) ] || err "curl" not found.
-        vikingfilecom $1 $2 $3 $4
+        quax $1 $2 $3 $4
 	elif [ "$1" = --help ]; then
 		log use:
 		log \$ drop \<filehost\> \<file/text\> \<extra parameters\>
@@ -317,9 +321,9 @@ main() {
 		log  file.io        - limit: 4gib     - expires: 14d
 		log  tmpfile.link   - limit: 100mib   - expires: 7d
 		log  tmpfiles.org   - limit: 100mib   - expires: 24h
-		log  onlyfile.com   - limit: 100mib   - expires: no
+		log  onlyfile.com   - limit: 100mib   - expires: permanent
         log  gtrxac.fi      - limit: 10mib    - expires: 1h
-        log  vikingfile.com - no limit        - expires: 15d \(without activity\)
+        log  qu.ax           - limit: 256mib   - expires: permanent \(default\)
 		log  termbin 
 	elif [ "$1" = --version ]; then
 		log drop 0.2-rc3
