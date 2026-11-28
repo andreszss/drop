@@ -239,30 +239,53 @@ onlyfilescom(){
 	fi
 }
 
-main() {
-	[ $(command -v nc) ] || war "nc" not found.
-	[ $(command -v curl) ] || err "curl" not found.
+gtrxacfi(){
+    [ $2 ] || err no input files.
+    if [ "$3" = --help ]; then
+        log drop gtrxac.fi \<file\>
+        log upload normal file to gtrxac.fi
+        jl
+        log drop gtrxac.fi --help
+        log shows help message
+    else
+        curl -sLf -X POST http://gtrxac.fi/fh -F "file=@$2"
+    fi
+}
 
+main() {
 	if [ "$1" = "temp.sh" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		tempsh $1 $2 $3 $4
 	elif [ "$1" = "0x0.st" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		0x0st $1 $2 $3 $4
 	elif [ "$1" = "x0.at" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		x0at $1 $2 $3 $4
 	elif [ "$1" = "uguu.se" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		uguuse $1 $2 $3 $4
 	elif [ "$1" = "catbox.moe" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		catboxmoe $1 $2 $3 $4
 	elif [ "$1" = "file.io" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		fileio $1 $2 $3 $4
 	elif [ "$1" = "tmpfile.link" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		tmpfilelink $1 $2 $3 $4
 	elif [ "$1" = "tmpfiles.org" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		tmpfilesorg $1 $2 $3 $4
 	elif [ "$1" = "onlyfiles.com" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
 		onlyfilescom $1 $2 $3 $4
 	elif [ "$1" = "termbin" ]; then
+        [ $(command -v nc) ] || err "nc" not found.
 		termbin $1 $2 $3 $4
+    elif [ "$1" = "gtrxac.fi" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
+        gtrxacfi $1 $2 $3 $4
 	elif [ "$1" = --help ]; then
 		log use:
 		log \$ drop \<filehost\> \<file/text\> \<extra parameters\>
@@ -277,6 +300,7 @@ main() {
 		log  tmpfile.link - limit: 100mib   - expires: 7d
 		log  tmpfiles.org - limit: 100mib   - expires: 24h
 		log  onlyfile.com - limit: 100mib   - expires: no
+        log  gtrxac.fi    - limit: 10mib    - expires: 1h
 		log  termbin 
 	elif [ "$1" = --version ]; then
 		log drop 0.2-rc3
