@@ -1,375 +1,242 @@
 #!/bin/sh
 #
-# drop - script to upload files to a variety of filehostings using curl and netcat
+# drop - upload files to file hosting services using curl / netcat
 
-log() {
-    printf '\033[32m->\033[m %s\n' "$*"
+# ── helpers ───────────────────────────────────────────────────────────────────
+
+log() { printf '\033[32m->\033[m %s\n' "$*"; }
+err() { printf '\033[31m->\033[m %s\n' "$*" >&2; exit 1; }
+war() { printf '\033[33m->\033[m %s\n' "$*"; }
+nl()  { printf '\n'; }
+
+need_file() { [ -n "$1" ] || err "no input file specified."; }
+upload()    { log "$(curl -sS "$@")"; }   # upload and print the returned URL
+
+# ── services ──────────────────────────────────────────────────────────────────
+
+cmd_0x0st() {
+    need_file "$1"
+    case "$2" in
+        --remote-url)              upload -F "url=$1"              https://0x0.st ;;
+        --hard-to-guess)           upload -F "file=@$1" -F secret= https://0x0.st ;;
+        --remote-hard-to-guess)    upload -F "url=$1"  -F secret=  https://0x0.st ;;
+        --retention)               upload -F "file=@$1" -F "expires=$3" https://0x0.st ;;
+        --remote-retention)        upload -F "url=$1"   -F "expires=$3" https://0x0.st ;;
+        --hard-to-guess-retention) upload -F "file=@$1" -F "expires=$3" -F secret= https://0x0.st ;;
+        --remote-hard-to-guess-retention) upload -F "url=$1" -F "expires=$3" -F secret= https://0x0.st ;;
+        --help)
+            log "$ drop 0x0.st <file>                                   - upload file"
+            log "$ drop 0x0.st <url>  --remote-url                      - upload from URL"
+            log "$ drop 0x0.st <file> --hard-to-guess                   - hard-to-guess URL"
+            log "$ drop 0x0.st <url>  --remote-hard-to-guess            - remote + hard-to-guess"
+            log "$ drop 0x0.st <file> --retention <hours>               - with retention"
+            log "$ drop 0x0.st <url>  --remote-retention <hours>        - remote + retention"
+            log "$ drop 0x0.st <file> --hard-to-guess-retention <hours> - hard-to-guess + retention"
+            log "$ drop 0x0.st <url>  --remote-hard-to-guess-retention <hours>"
+            ;;
+        *)  upload -F "file=@$1" https://0x0.st ;;
+    esac
 }
 
-err() {
-    printf '\033[31m->\033[m %s\n' "$*" >&2
-    exit 1
+cmd_x0at() {
+    need_file "$1"
+    case "$2" in
+        --keep-name) upload -F "file=@$1" -F keep_name=1 https://x0.at/ ;;
+        --help)
+            log "$ drop x0.at <file>             - upload file"
+            log "$ drop x0.at <file> --keep-name - keep original filename"
+            ;;
+        *) upload -F "file=@$1" https://x0.at/ ;;
+    esac
 }
 
-war() {
-    printf '\033[33m->\033[m %s\n' "$*"
+cmd_tempsh() {
+    need_file "$1"
+    case "$2" in
+        --help)
+            log "$ drop temp.sh <file> - upload file"
+            ;;
+        *) upload -F "file=@$1" https://temp.sh/upload ;;
+    esac
 }
 
-jl() {
-	printf '\n'
+cmd_termbin() {
+    case "$1" in
+        --send-text) log "$(printf '%s' "$2" | nc termbin.com 9999)" ;;
+        --send-file) need_file "$2"; log "$(nc termbin.com 9999 < "$2")" ;;
+        --send-list) log "$(ls -la | nc termbin.com 9999)" ;;
+        --help)
+            log "$ drop termbin --send-text <text> - send text"
+            log "$ drop termbin --send-file <file> - send file contents"
+            log "$ drop termbin --send-list        - send directory listing"
+            ;;
+        *) err "usage: drop termbin --send-text|--send-file|--send-list  (see --help)" ;;
+    esac
 }
 
-0x0st() {
-	[ $2 ] || err no input files.
-	if [ "$3" = --remote-url ]; then
-		log $(curl -F'url=$2' https://0x0.st)
-	elif [ "$3" = --hard-to-guess ]; then
-		log $(curl -F'file=@$2' -Fsecret= https://0x0.st)
-	elif [ "$3" = --remote-hard-to-guess ]; then
-		log $(curl -F'url=$2' -Fsecret= https://0x0.st)
-	elif [ "$3" = --retention ]; then
-		log $(curl -F'file=@$2' -Fexpires=$4 https://0x0.st)
-	elif [ "$3" = --remote-retention ]; then
-		log $(curl -F'url=$2' -Fexpires=$4 https://0x0.st)
-	elif [ "$3" = --hard-to-guess-retention ]; then
-		log $(curl -F'file=@$2' -Fexpires=$4 -Fsecret= https://0x0.st)
-	elif [ "$3" = --remote-hard-to-guess-retention ]; then
-		log $(curl -F'url=$2' -Fexpires=$4 -Fsecret= https://0x0.st)
-	elif [ "$2" = --help ]; then
-		log \$ drop 0x0.st \<file\>
-		log upload normal file
-		jl
-		log \$ drop 0x0.st \<url\> --remote-url
-		log upload from a remote url
-		jl
-		log \$ drop 0x0.st \<file\> --hard-to-guess
-		log upload file with a hard-to-guess url
-		jl
-		log \$ drop 0x0.st \<url\> --remote-hard-to-guess
-		log upload from a remote url with a hard-to-guess url
-		jl
-		log \$ drop 0x0.st \<file\> --retention \<hours\>
-		log upload file with retention time in hours
-		jl
-		log \$ drop 0x0.st \<url\> --remote-retention \<hours\>
-		log upload from a remote url with a retention time in hours
-		jl
-		log \$ drop 0x0.st \<file\> --hard-to-guess-retention \<hours\>
-		log upload file with a retention time in hours and a hard-to-guess url
-		jl
-		log \$ drop 0x0.st \<url\> --remote-hard-to-guess-retention \<hours\>
-		log upload from url with a retention time in hours and a hard-to-guess url
-		jl
-		log \$ drop 0x0.st --help
-		log shows help message
-	else
-		log $(curl -F "file=@$2" https://0x0.st)
-	fi
+cmd_uguuse() {
+    need_file "$1"
+    case "$2" in
+        --help)
+            log "$ drop uguu.se <file> - upload file (128 MiB limit, expires in 3h)"
+            ;;
+        *) upload -F "files[]=@$1" https://uguu.se/upload ;;
+    esac
 }
 
-x0at() {
-	[ $2 ] || err no input files.
-	if [ "$3" = --keep-name ]; then
-		log $(curl -F "file=@$2" -F "keep_name=1" https://x0.at/)
-	elif [ "$2" = --help ]; then
-		log \$ drop x0.at \<file\>
-		log upload normal file
-		jl
-		log \$ drop x0.at \<file\> --keep-name
-		log upload normal file keeping filename
-		jl
-		log \$ drop x0.at --help
-		log shows help message
-	else
-		log $(curl -F "file=@$2" https://x0.at/)
-	fi
+cmd_catboxmoe() {
+    need_file "$1"
+    case "$2" in
+        --remote-url) upload -F reqtype=urlupload -F "url=$1" https://catbox.moe/user/api.php ;;
+        --help)
+            log "$ drop catbox.moe <file>            - upload file"
+            log "$ drop catbox.moe <url> --remote-url - upload from URL"
+            ;;
+        *) upload -F reqtype=fileupload -F "fileToUpload=@$1" https://catbox.moe/user/api.php ;;
+    esac
 }
 
-tempsh() {
-	[ $2 ] || err no input files.
-	if [ "$2" = --help ]; then
-		log \$ drop temp.sh \<file\>
-		log upload normal file
-		jl
-		log \$ drop temp.sh --help
-		log shows help message
-	else
-		log $(curl -f "file=@$2" https://temp.sh/upload)
-	fi
+cmd_fileio() {
+    need_file "$1"
+    case "$2" in
+        --expiration)            upload -F "file=@$1" "https://file.io/?expires=$3" ;;
+        --direct-text)           upload --data "text=$1" https://file.io ;;
+        --direct-text-expiration) upload --data "text=$1" "https://file.io/?expires=$3" ;;
+        --help)
+            log "$ drop file.io <file>                              - upload file"
+            log "$ drop file.io <file> --expiration <1w|2M|3y>     - with expiration"
+            log "$ drop file.io <text> --direct-text               - upload plain text"
+            log "$ drop file.io <text> --direct-text-expiration <1w|2M|3y>"
+            ;;
+        *) upload -F "file=@$1" https://file.io ;;
+    esac
 }
 
-termbin() {
-	if [ "$3" = --send-text ]; then
-		log $(echo "$2" | nc termbin.com 9999)
-	elif [ "$3" = --send-file ]; then
-		log $(cat "$2" | nc termbin.com 9999)
-	elif [ "$2" = --send-list ]; then
-		log $(ls -la | nc termbin.com 9999)
-	elif [ "$2" = --help ]; then
-		log \$ drop termbin \<text\> --send-text
-		log this command will send the text into "text" slot.
-		jl
-		log \$ drop termbin \<file\> --send-file
-		log this command will send the file contents.
-		jl
-		log \$ drop termbin --send-list
-		log this command will send the list of files in the current directory.
-		jl
-		log \$ drop termbin --help
-		log shows help message
-	else
-		err no input files.
-	fi
+cmd_tmpfilelink() {
+    need_file "$1"
+    case "$2" in
+        --help) log "$ drop tmpfile.link <file> - upload file (100 MiB limit, expires in 7d)" ;;
+        *) upload -X POST https://tmpfile.link/api/upload -F "file=@$1" ;;
+    esac
 }
 
-uguuse() {
-        [ $2 ] || err no input files.
-        if [ "$2" = --help ]; then
-                log \$ drop uguu.se \<file\>
-                log upload normal file
-                jl
-                log \$ drop uguu.se --help
-                log shows help message
-        else
-                log $(curl -i -F "files[]=@$2" https://uguu.se/upload)
-        fi
+cmd_tmpfilesorg() {
+    need_file "$1"
+    case "$2" in
+        --expire) upload -F "file=@$1" -F "expire=$3" https://tmpfiles.org/api/v1/upload ;;
+        --help)
+            log "$ drop tmpfiles.org <file>                - upload file"
+            log "$ drop tmpfiles.org <file> --expire <sec> - with expiry (default 3600s)"
+            ;;
+        *) upload -F "file=@$1" https://tmpfiles.org/api/v1/upload ;;
+    esac
 }
 
-catboxmoe() {
-    [ $2 ] || err no input files.
-    if [ "$3" = --remote-url ]; then
-        log $(curl -s -F reqtype=urlupload -F url=$2 https://catbox.moe/user/api.php)
-    elif [ "$2" = --help ]; then
-        log \$ drop catbox.moe \<file\>
-        log upload normal file to catbox.moe
-        jl
-        log \$ drop catbox.moe \<url\> --remote-url
-        log upload from a remote url to catbox.moe
-        jl
-        log \$ drop catbox-moe --help
-        log shows help message
-    else
-        log $(curl -s -F reqtype=fileupload -F fileToUpload=@$2 https://catbox.moe/user/api.php)
-    fi
+cmd_onlyfilescom() {
+    need_file "$1"
+    case "$2" in
+        --expire) upload -F "file=@$1" -F "expire=$3" https://onlyfiles.com/api/upload ;;
+        --help)
+            log "$ drop onlyfiles.com <file>                - upload file"
+            log "$ drop onlyfiles.com <file> --expire <sec> - with expiry (60–172800s, default 86400s)"
+            ;;
+        *) upload -F "file=@$1" -F expire=0 https://onlyfiles.com/api/upload ;;
+    esac
 }
 
-fileio() {
-	[ $2 ] || err no input files.
-	if [ "$3" = --expiration ]; then
-		curl -F "file=@$2" https://file.io/?expires=$4
-	elif [ "$3" = --direct-text ]; then
-		curl --data "text=$2" https://file.io
-	elif [ "$3" = --direct-text-expiration ]; then
-		curl --data "text=$2" https://file.io/?expires=$4
-	elif [ "$2" = --help ]; then
-		log \$ drop file.io \<file\>
-		log upload normal file to file.io
-		jl
-		log \$ drop file.io \<file\> --expiration \<1w/2M/3y\>
-		log upload file with expiration
-		log 1w = 1 week
-		log 2M = 2 months
-		log 3y = 3 years
-		jl
-		log \$ drop file.io \<text\> --direct-text
-		log upload direct text to file.io
-		jl
-		log \$ drop file.io \<text\> --direct-text-expiration \<1w/2M/3y\>
-		log upload direct text with expiration
-		log 1w = 1 week
-		log 2M = 2 months
-		log 3y = 3 years
-		jl
-		log \$ drop file.io --help
-		log shows help message
-	else
-		curl -F "file=@$2" https://file.io
-	fi
+cmd_gtrxacfi() {
+    need_file "$1"
+    case "$2" in
+        --help) log "$ drop gtrxac.fi <file> - upload file (10 MiB limit, expires in 1h)" ;;
+        *) upload -X POST http://gtrxac.fi/fh -F "file=@$1" ;;
+    esac
 }
 
-tmpfilelink() {
-	[ $2 ] || err no input files.
-	if [ "$2" = --help ]; then
-		log drop tmpfile.link \<file\>
-		log upload normal file to tmpfile.link
-		jl
-		log drop tmpfile.link --help
-		log shows help message
-	else
-		curl -X POST https://tmpfile.link/api/upload -F "file=@$2"
-	fi
+cmd_quax() {
+    need_file "$1"
+    case "$2" in
+        --expiry) upload -X POST https://qu.ax/upload.php -F "files[]=@$1" -F "expiry=$3" ;;
+        --help)
+            log "$ drop qu.ax <file>                - upload file (permanent by default)"
+            log "$ drop qu.ax <file> --expiry <days> - with expiry"
+            ;;
+        *) upload -X POST https://qu.ax/upload.php -F "files[]=@$1" ;;
+    esac
 }
 
-tmpfilesorg(){
-	[ $2 ] || err no input files.
-	if [ "$3" = --expire ]; then
-		curl -F "file=@/path/to/test.jpg" -F "expire=$4" https://tmpfiles.org/api/v1/upload
-	elif [ "$2" = --help ]; then
-		log drop tmpfiles.org \<file\>
-		log upload normal file to tmpfiles.org
-		jl
-		log drop tmpfiles.org \<file\> --expire \<seconds\>
-		log upload file to tmpfiles.org with a expire time
-		log default: 3600s
-		jl
-		log drop tmpfiles.org --help
-		log shows help message
-	else
-		curl -F "file=@$2" https://tmpfiles.org/api/v1/upload
-	fi
+cmd_fohmupw() {
+    need_file "$1"
+    case "$2" in
+        --keep-name) upload -F "file=@$1" -F keep_name=1 https://f.ohmu.pw/ ;;
+        --help)
+            log "$ drop f.ohmu.pw <file>             - upload file"
+            log "$ drop f.ohmu.pw <file> --keep-name - keep original filename"
+            ;;
+        *) upload -F "file=@$1" https://f.ohmu.pw/ ;;
+    esac
 }
 
-onlyfilescom(){
-	[ $2 ] || err no input files.
-	if [ "$3" = --expire ]; then
-		curl -F "file=@$2" -F "expire=$4" https://tmpfiles.org/api/v1/upload
-	elif [ "$2" = --help ]; then
-		log drop onlyfiles.com \<file\>
-		log upload normal file to onlyfiles.com
-		jl
-		log drop onlyfiles.com \<file\> --expire \<seconds\>
-		log upload file to onlyfiles.com with a expire time
-		log 60s - 172800s
-		log default: 86400s
-		jl
-		log drop onlyfiles.com --help
-		log shows help message
-	else
-		curl -F "file=@$2" -F "expire=0" https://tmpfiles.org/api/v1/upload
-	fi
+cmd_buzzheaviercom() {
+    need_file "$1"
+    case "$2" in
+        --help) log "$ drop buzzheavier.com <file> - upload file (no size limit)" ;;
+        *) upload -T "$1" "https://w.buzzheavier.com/$(basename "$1")" ;;
+    esac
 }
 
-gtrxacfi(){
-    [ $2 ] || err no input files.
-    if [ "$3" = --help ]; then
-        log drop gtrxac.fi \<file\>
-        log upload normal file to gtrxac.fi
-        jl
-        log drop gtrxac.fi --help
-        log shows help message
-    else
-        curl -sLf -X POST http://gtrxac.fi/fh -F "file=@$2"
-    fi
-}
+# ── help / main ───────────────────────────────────────────────────────────────
 
-quax(){
-    [ $2 ] || err no input files.
-    if [ "$2" = --help ]; then
-        log drop qu.ax \<file\>
-        log upload normal file to qu.ax
-        jl
-        log drop qu.ax \<file\> --expiry \<days\>
-        log upload file to qu.ax with a expire time
-        log default: permanent
-        jl
-        log drop qu.ax --help
-        log shows help message
-    elif [ "$3" = --expiry ]; then
-        curl -X POST "https://qu.ax/upload.php" -F "files[]=@$2" -F "expiry=$4"
-    else
-        curl -X POST "https://qu.ax/upload.php" -F "files[]=@$2"
-    fi
-}
-
-fohmupw() {
-	[ $2 ] || err no input files.
-	if [ "$3" = --keep-name ]; then
-		log $(curl -F "file=@$2" -F "keep_name=1" https://f.ohmu.pw/)
-	elif [ "$2" = --help ]; then
-		log \$ drop f.ohmu.pw \<file\>
-		log upload normal file
-		jl
-		log \$ drop f.ohmu.pw \<file\> --keep-name
-		log upload normal file keeping filename
-		jl
-		log \$ drop f.ohmu.pw --help
-		log shows help message
-	else
-		log $(curl -F "file=@$2" https://f.ohmu.pw/)
-	fi
-}
-
-buzzheaviercom(){
-    [ $2 ] || err no input files.
-    if [ "$2" = --help ]; then
-        log \$ drop buzzheavier.com \<file\>
-        log upload normal file
-        jl
-        log \$ drop buzzheavier.com --help
-        log shows help message
-    else
-        curl -sS -T "$2" "https://w.buzzheavier.com/$(basename "$2")"
-    fi
+show_help() {
+    log "usage: drop <filehost> <file> [options]"
+    nl
+    log "filehost list:"
+    log "  temp.sh          limit: 4 GiB    expires: 3d"
+    log "  0x0.st           limit: 512 MiB  expires: 30d–1y"
+    log "  x0.at            limit: 1 GiB    expires: 3d–100d"
+    log "  uguu.se          limit: 128 MiB  expires: 3h"
+    log "  catbox.moe       limit: 200 MiB  expires: 2y (without activity)"
+    log "  file.io          limit: 4 GiB    expires: 14d"
+    log "  tmpfile.link     limit: 100 MiB  expires: 7d"
+    log "  tmpfiles.org     limit: 100 MiB  expires: 24h"
+    log "  onlyfiles.com    limit: 100 MiB  expires: permanent"
+    log "  gtrxac.fi        limit: 10 MiB   expires: 1h"
+    log "  qu.ax            limit: 256 MiB  expires: permanent (default)"
+    log "  f.ohmu.pw        limit: 512 MiB  expires: unknown"
+    log "  buzzheavier.com  limit: none     expires: 30 downloads / 60 days"
+    log "  termbin"
+    nl
+    log "run 'drop <filehost> --help' for service-specific options."
 }
 
 main() {
-	if [ "$1" = "temp.sh" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		tempsh $1 $2 $3 $4
-	elif [ "$1" = "0x0.st" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		0x0st $1 $2 $3 $4
-	elif [ "$1" = "x0.at" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		x0at $1 $2 $3 $4
-	elif [ "$1" = "uguu.se" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		uguuse $1 $2 $3 $4
-	elif [ "$1" = "catbox.moe" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		catboxmoe $1 $2 $3 $4
-	elif [ "$1" = "file.io" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		fileio $1 $2 $3 $4
-	elif [ "$1" = "tmpfile.link" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		tmpfilelink $1 $2 $3 $4
-	elif [ "$1" = "tmpfiles.org" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		tmpfilesorg $1 $2 $3 $4
-	elif [ "$1" = "onlyfiles.com" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-		onlyfilescom $1 $2 $3 $4
-	elif [ "$1" = "termbin" ]; then
-        [ $(command -v nc) ] || err "nc" not found.
-		termbin $1 $2 $3 $4
-    elif [ "$1" = "gtrxac.fi" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-        gtrxacfi $1 $2 $3 $4
-    elif [ "$1" = "qu.ax" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-        quax $1 $2 $3 $4
-    elif [ "$1" = "f.ohmu.pw" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-        fohmupw $1 $2 $3 $4
-    elif [ "$1" = "buzzheavier.com" ]; then
-        [ $(command -v curl) ] || err "curl" not found.
-        buzzheaviercom $1 $2 $3 $4
-	elif [ "$1" = --help ]; then
-		log use:
-		log \$ drop \<filehost\> \<file/text\> \<extra parameters\>
-		jl
-		log filehost list:
-		log  temp.sh         - limit: 4gib     - expires: 3d
-		log  0x0.st          - limit: 512mib   - expires: 30d-1y
-		log  x0.at           - limit: 1024mib  - expires: 3d-100d
-		log  uguu.se         - limit: 128mib   - expires: 3h
-		log  catbox.moe      - limit: 200mib   - expires: 2y \(without activity\)
-		log  file.io         - limit: 4gib     - expires: 14d
-		log  tmpfile.link    - limit: 100mib   - expires: 7d
-		log  tmpfiles.org    - limit: 100mib   - expires: 24h
-		log  onlyfile.com    - limit: 100mib   - expires: permanent
-        log  gtrxac.fi       - limit: 10mib    - expires: 1h
-        log  qu.ax           - limit: 256mib   - expires: permanent \(default\)
-        log  f.ohmu.pw       - limit: 512mib   - expires: unknown
-        log  buzzheavier.com - limit: no limit - expires: 30 downloads in the last 60 days
-		log  termbin 
-	elif [ "$1" = --version ]; then
-		log drop 0.2-rc3
-	else
-		err no input files/filehost service, use --help.
-		
-	fi
+    # Check dependencies upfront
+    case "$1" in
+        termbin) command -v nc   >/dev/null || err "'nc' (netcat) not found." ;;
+        --help)  show_help; return ;;
+        --version) log "drop 0.2-rc3"; return ;;
+        "")      err "no filehost given. use --help." ;;
+        *)       command -v curl >/dev/null || err "'curl' not found." ;;
+    esac
+
+    # Dispatch: shift the filehost name off so each function gets ($file $flag $extra)
+    svc="$1"; shift
+    case "$svc" in
+        0x0.st)         cmd_0x0st        "$@" ;;
+        x0.at)          cmd_x0at         "$@" ;;
+        temp.sh)        cmd_tempsh       "$@" ;;
+        termbin)        cmd_termbin      "$@" ;;
+        uguu.se)        cmd_uguuse       "$@" ;;
+        catbox.moe)     cmd_catboxmoe    "$@" ;;
+        file.io)        cmd_fileio       "$@" ;;
+        tmpfile.link)   cmd_tmpfilelink  "$@" ;;
+        tmpfiles.org)   cmd_tmpfilesorg  "$@" ;;
+        onlyfiles.com)  cmd_onlyfilescom "$@" ;;
+        gtrxac.fi)      cmd_gtrxacfi     "$@" ;;
+        qu.ax)          cmd_quax         "$@" ;;
+        f.ohmu.pw)      cmd_fohmupw      "$@" ;;
+        buzzheavier.com) cmd_buzzheaviercom "$@" ;;
+        *) err "unknown service '$svc'. use --help." ;;
+    esac
 }
 
-main "$1" "$2" "$3" "$4"
+main "$@"
