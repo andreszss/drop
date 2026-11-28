@@ -223,7 +223,7 @@ show_help() {
 main() {
     case "$1" in
         --help)    show_help; return ;;
-        --version) log "drop 0.2-rc3"; return ;;
+        --version) log "drop 0.2-rc4"; return ;;
         "")        err "no filehost given. use --help." ;;
     esac
 
