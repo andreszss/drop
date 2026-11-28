@@ -271,6 +271,24 @@ quax(){
     fi
 }
 
+fohmupw() {
+	[ $2 ] || err no input files.
+	if [ "$3" = --keep-name ]; then
+		log $(curl -F "file=@$2" -F "keep_name=1" https://f.ohmu.pw/)
+	elif [ "$2" = --help ]; then
+		log \$ drop f.ohmu.pw \<file\>
+		log upload normal file
+		jl
+		log \$ drop f.ohmu.pw \<file\> --keep-name
+		log upload normal file keeping filename
+		jl
+		log \$ drop f.ohmu.pw --help
+		log shows help message
+	else
+		log $(curl -F "file=@$2" https://f.ohmu.pw/)
+	fi
+}
+
 main() {
 	if [ "$1" = "temp.sh" ]; then
         [ $(command -v curl) ] || err "curl" not found.
@@ -308,6 +326,9 @@ main() {
     elif [ "$1" = "qu.ax" ]; then
         [ $(command -v curl) ] || err "curl" not found.
         quax $1 $2 $3 $4
+    elif [ "$1" = "f.ohmu.pw" ]; then
+        [ $(command -v curl) ] || err "curl" not found.
+        fohmupw $1 $2 $3 $4
 	elif [ "$1" = --help ]; then
 		log use:
 		log \$ drop \<filehost\> \<file/text\> \<extra parameters\>
@@ -323,7 +344,8 @@ main() {
 		log  tmpfiles.org   - limit: 100mib   - expires: 24h
 		log  onlyfile.com   - limit: 100mib   - expires: permanent
         log  gtrxac.fi      - limit: 10mib    - expires: 1h
-        log  qu.ax           - limit: 256mib   - expires: permanent \(default\)
+        log  qu.ax          - limit: 256mib   - expires: permanent \(default\)
+        log  f.ohmu.pw      - limit: 512mib   - expires: unknown
 		log  termbin 
 	elif [ "$1" = --version ]; then
 		log drop 0.2-rc3
