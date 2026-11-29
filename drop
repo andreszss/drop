@@ -10,7 +10,21 @@ war() { printf '\033[33m->\033[m %s\n' "$*"; }
 nl()  { printf '\n'; }
 
 need_file() { [ -n "$1" ] || err "no input file specified."; }
-upload()    { log "$(curl -sS "$@")"; }   # run curl and print the returned URL
+
+# Run curl, extract the first matching URL from the response, and print it.
+# $1 = grep pattern for the URL (e.g. 'https?://example\.com/[^"]*')
+# remaining args = curl arguments
+upload() {
+    pattern="$1"; shift
+    url="$(curl -sS "$@" | grep -oE "$pattern" | head -1 | tr -d '\r\n')"
+    [ -n "$url" ] && log "$url" || err "upload failed or could not find URL in response."
+}
+
+# Most services return a plain-text URL — no JSON parsing needed.
+upload_plain() { upload 'https?://[^ \t\r\n"<>]+' "$@"; }
+
+# Services that return JSON use a more specific pattern to avoid false matches.
+upload_json()  { upload "https?://$1/[^ \t\r\n\"<>]+" "$@"; }
 
 # ── services ──────────────────────────────────────────────────────────────────
 
@@ -29,14 +43,14 @@ cmd_0x0st() {
     esac
     need_file "$1"
     case "$2" in
-        --remote-url)                     upload -F "url=$1" https://0x0.st ;;
-        --hard-to-guess)                  upload -F "file=@$1" -F secret= https://0x0.st ;;
-        --remote-hard-to-guess)           upload -F "url=$1"   -F secret= https://0x0.st ;;
-        --retention)                      upload -F "file=@$1" -F "expires=$3" https://0x0.st ;;
-        --remote-retention)               upload -F "url=$1"   -F "expires=$3" https://0x0.st ;;
-        --hard-to-guess-retention)        upload -F "file=@$1" -F "expires=$3" -F secret= https://0x0.st ;;
-        --remote-hard-to-guess-retention) upload -F "url=$1"   -F "expires=$3" -F secret= https://0x0.st ;;
-        *) upload -F "file=@$1" https://0x0.st ;;
+        --remote-url)                     upload_plain -F "url=$1" https://0x0.st ;;
+        --hard-to-guess)                  upload_plain -F "file=@$1" -F secret= https://0x0.st ;;
+        --remote-hard-to-guess)           upload_plain -F "url=$1"   -F secret= https://0x0.st ;;
+        --retention)                      upload_plain -F "file=@$1" -F "expires=$3" https://0x0.st ;;
+        --remote-retention)               upload_plain -F "url=$1"   -F "expires=$3" https://0x0.st ;;
+        --hard-to-guess-retention)        upload_plain -F "file=@$1" -F "expires=$3" -F secret= https://0x0.st ;;
+        --remote-hard-to-guess-retention) upload_plain -F "url=$1"   -F "expires=$3" -F secret= https://0x0.st ;;
+        *) upload_plain -F "file=@$1" https://0x0.st ;;
     esac
 }
 
@@ -49,8 +63,8 @@ cmd_x0at() {
     esac
     need_file "$1"
     case "$2" in
-        --keep-name) upload -F "file=@$1" -F keep_name=1 https://x0.at/ ;;
-        *)           upload -F "file=@$1" https://x0.at/ ;;
+        --keep-name) upload_plain -F "file=@$1" -F keep_name=1 https://x0.at/ ;;
+        *)           upload_plain -F "file=@$1" https://x0.at/ ;;
     esac
 }
 
@@ -59,7 +73,7 @@ cmd_tempsh() {
         --help) log "$ drop temp.sh <file>  upload file (4 GiB limit, expires in 3d)"; return ;;
     esac
     need_file "$1"
-    upload -F "file=@$1" https://temp.sh/upload
+    upload_plain -F "file=@$1" https://temp.sh/upload
 }
 
 cmd_termbin() {
@@ -81,7 +95,11 @@ cmd_uguuse() {
         --help) log "$ drop uguu.se <file>  upload file (128 MiB limit, expires in 3h)"; return ;;
     esac
     need_file "$1"
-    upload -F "files[]=@$1" https://uguu.se/upload
+    # Response: {"success":true,"files":[{"name":"...","hash":"...","url":"https://a.uguu.se/...","size":N}]}
+    # Extract URL from inside the "url":"..." JSON field (avoids mismatches with dots in filenames)
+    raw="$(curl -sS -F "files[]=@$1" https://uguu.se/upload)"
+    url="$(printf '%s' "$raw" | grep -oE '"url":"https://[^"]*"' | head -1 | grep -oE 'https://[^"]*' | tr -d '\r\n')"
+    [ -n "$url" ] && log "$url" || err "upload failed or could not find URL in response."
 }
 
 cmd_catboxmoe() {
@@ -92,9 +110,10 @@ cmd_catboxmoe() {
             return ;;
     esac
     need_file "$1"
+    # Response: plain-text URL (https://files.catbox.moe/...)
     case "$2" in
-        --remote-url) upload -F reqtype=urlupload  -F "url=$1" https://catbox.moe/user/api.php ;;
-        *)            upload -F reqtype=fileupload -F "fileToUpload=@$1" https://catbox.moe/user/api.php ;;
+        --remote-url) upload_plain -F reqtype=urlupload  -F "url=$1" https://catbox.moe/user/api.php ;;
+        *)            upload_plain -F reqtype=fileupload -F "fileToUpload=@$1" https://catbox.moe/user/api.php ;;
     esac
 }
 
@@ -108,11 +127,12 @@ cmd_fileio() {
             return ;;
     esac
     need_file "$1"
+    # Response: JSON with "link":"https://file.io/..."
     case "$2" in
-        --expiration)             upload -F "file=@$1" "https://file.io/?expires=$3" ;;
-        --direct-text)            upload --data "text=$1" https://file.io ;;
-        --direct-text-expiration) upload --data "text=$1" "https://file.io/?expires=$3" ;;
-        *)                        upload -F "file=@$1" https://file.io ;;
+        --expiration)             upload_json 'file\.io' -F "file=@$1" "https://file.io/?expires=$3" ;;
+        --direct-text)            upload_json 'file\.io' --data "text=$1" https://file.io ;;
+        --direct-text-expiration) upload_json 'file\.io' --data "text=$1" "https://file.io/?expires=$3" ;;
+        *)                        upload_json 'file\.io' -F "file=@$1" https://file.io ;;
     esac
 }
 
@@ -121,7 +141,8 @@ cmd_tmpfilelink() {
         --help) log "$ drop tmpfile.link <file>  upload file (100 MiB limit, expires in 7d)"; return ;;
     esac
     need_file "$1"
-    upload -X POST https://tmpfile.link/api/upload -F "file=@$1"
+    # Response: JSON with "downloadLink":"https://d.tmpfile.link/..."
+    upload_json 'd\.tmpfile\.link' -X POST https://tmpfile.link/api/upload -F "file=@$1"
 }
 
 cmd_tmpfilesorg() {
@@ -132,10 +153,20 @@ cmd_tmpfilesorg() {
             return ;;
     esac
     need_file "$1"
+    # Response: {"status":"success","data":{"url":"https://tmpfiles.org/<id>/<name>"}}
+    # Note: append /dl/ after domain for a direct download link instead of HTML page.
     case "$2" in
-        --expire) upload -F "file=@$1" -F "expire=$3" https://tmpfiles.org/api/v1/upload ;;
-        *)        upload -F "file=@$1" https://tmpfiles.org/api/v1/upload ;;
+        --expire) _tmpfilesorg_upload "$1" "$3" ;;
+        *)        _tmpfilesorg_upload "$1" ;;
     esac
+}
+
+_tmpfilesorg_upload() {
+    raw="$(curl -sS -F "file=@$1" ${2:+-F "expire=$2"} https://tmpfiles.org/api/v1/upload)"
+    url="$(printf '%s' "$raw" | grep -oE 'https?://tmpfiles\.org/[^"]*' | head -1 | tr -d '\r\n')"
+    # Convert page URL to direct download: tmpfiles.org/123/file → tmpfiles.org/dl/123/file
+    url="$(printf '%s' "$url" | sed 's|tmpfiles\.org/|tmpfiles.org/dl/|')"
+    [ -n "$url" ] && log "$url" || err "upload failed or could not find URL in response."
 }
 
 cmd_onlyfilescom() {
@@ -147,8 +178,8 @@ cmd_onlyfilescom() {
     esac
     need_file "$1"
     case "$2" in
-        --expire) upload -F "file=@$1" -F "expire=$3" https://onlyfiles.com/api/upload ;;
-        *)        upload -F "file=@$1" -F expire=0    https://onlyfiles.com/api/upload ;;
+        --expire) upload_plain -F "file=@$1" -F "expire=$3" https://onlyfiles.com/api/upload ;;
+        *)        upload_plain -F "file=@$1" -F expire=0    https://onlyfiles.com/api/upload ;;
     esac
 }
 
@@ -157,7 +188,7 @@ cmd_gtrxacfi() {
         --help) log "$ drop gtrxac.fi <file>  upload file (10 MiB limit, expires in 1h)"; return ;;
     esac
     need_file "$1"
-    upload -X POST http://gtrxac.fi/fh -F "file=@$1"
+    upload_plain -X POST http://gtrxac.fi/fh -F "file=@$1"
 }
 
 cmd_quax() {
@@ -168,9 +199,10 @@ cmd_quax() {
             return ;;
     esac
     need_file "$1"
+    # Response: {"success":true,"files":[{"url":"https://qu.ax/...","hash":"...","name":"...","size":N}]}
     case "$2" in
-        --expiry) upload -X POST https://qu.ax/upload.php -F "files[]=@$1" -F "expiry=$3" ;;
-        *)        upload -X POST https://qu.ax/upload.php -F "files[]=@$1" ;;
+        --expiry) upload_json 'qu\.ax' -X POST https://qu.ax/upload.php -F "files[]=@$1" -F "expiry=$3" ;;
+        *)        upload_json 'qu\.ax' -X POST https://qu.ax/upload.php -F "files[]=@$1" ;;
     esac
 }
 
@@ -183,9 +215,23 @@ cmd_fohmupw() {
     esac
     need_file "$1"
     case "$2" in
-        --keep-name) upload -F "file=@$1" -F keep_name=1 https://f.ohmu.pw/ ;;
-        *)           upload -F "file=@$1" https://f.ohmu.pw/ ;;
+        --keep-name) upload_plain -F "file=@$1" -F keep_name=1 https://f.ohmu.pw/ ;;
+        *)           upload_plain -F "file=@$1" https://f.ohmu.pw/ ;;
     esac
+}
+
+cmd_vikingfilecom() {
+    case "$1" in
+        --help) log "$ drop vikingfile.com <file>  upload file (no size limit stated)"; return ;;
+    esac
+    need_file "$1"
+    # Step 1: get the assigned upload server
+    # Response: {"server":"https://upload-server-N.vikingfile.com/upload"}
+    server="$(curl -sS https://vikingfile.com/api/get-server | sed 's/.*"server":"\([^"]*\)".*/\1/')"
+    [ -n "$server" ] || err "could not get upload server from vikingfile.com"
+    # Step 2: upload the file and extract the returned URL
+    # Response: {"name":"...","size":N,"hash":"...","url":"https://vikingfile.com/f/..."}
+    upload_json 'vikingfile\.com' -X POST "$server" -F "file=@$1"
 }
 
 cmd_buzzheaviercom() {
@@ -193,7 +239,11 @@ cmd_buzzheaviercom() {
         --help) log "$ drop buzzheavier.com <file>  upload file (no size limit)"; return ;;
     esac
     need_file "$1"
-    upload -T "$1" "https://w.buzzheavier.com/$(basename "$1")"
+    # Response: {"code":200,"data":{"id":"abc123"}}
+    # Build the download URL from the returned id.
+    raw="$(curl -sS -T "$1" "https://w.buzzheavier.com/$(basename "$1")")"
+    id="$(printf '%s' "$raw" | sed 's/.*"id":"\([^"]*\)".*/\1/')"
+    [ -n "$id" ] && log "https://buzzheavier.com/$id" || err "upload failed or could not find URL in response."
 }
 
 # ── help / main ───────────────────────────────────────────────────────────────
@@ -215,6 +265,7 @@ show_help() {
     log "  qu.ax            limit: 256 MiB  expires: permanent (default)"
     log "  f.ohmu.pw        limit: 512 MiB  expires: unknown"
     log "  buzzheavier.com  limit: none     expires: 30 downloads / 60 days"
+    log "  vikingfile.com   limit: none     expires: unknown"
     log "  termbin"
     nl
     log "run 'drop <filehost> --help' for service-specific options."
@@ -223,7 +274,7 @@ show_help() {
 main() {
     case "$1" in
         --help)    show_help; return ;;
-        --version) log "drop 0.2-rc4"; return ;;
+        --version) log "drop 0.2-rc3"; return ;;
         "")        err "no filehost given. use --help." ;;
     esac
 
@@ -250,6 +301,7 @@ main() {
         qu.ax)           cmd_quax           "$@" ;;
         f.ohmu.pw)       cmd_fohmupw        "$@" ;;
         buzzheavier.com) cmd_buzzheaviercom "$@" ;;
+        vikingfile.com)  cmd_vikingfilecom  "$@" ;;
         *) err "unknown service '$svc'. use --help." ;;
     esac
 }

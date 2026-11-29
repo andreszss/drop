@@ -1,64 +1,78 @@
 # drop
 Script to upload files to a variety of filehostings using curl and netcat
 
-drop is a script that works uploading files to a variety of filehostings.
-
 ## dependencies
 
 * curl
-* netcat
+* netcat (only for termbin)
 
 ## filehostings list
 
-For now, there are few hosting options; more will be added later, or features will be added to the existing ones.
-
-* [temp.sh](https://temp.sh/)
-* [0x0.st](https://0x0.st/)
-* [x0.at](https://x0.at/)
-* [uguu.se](https://uguu.se/)
-* [catbox.moe](https://catbox.moe/)
-* [file.io](https://file.io/)
-* [tmpfile.link](https://tmpfile.link)
-* [termbin](https://termbin.com/)
+| service | size limit | expires |
+|---|---|---|
+| [temp.sh](https://temp.sh/) | 4 GiB | 3 days |
+| [0x0.st](https://0x0.st/) | 512 MiB | 30 days – 1 year |
+| [x0.at](https://x0.at/) | 1 GiB | 3 – 100 days |
+| [uguu.se](https://uguu.se/) | 128 MiB | 3 hours |
+| [catbox.moe](https://catbox.moe/) | 200 MiB | 2 years (without activity) |
+| [file.io](https://file.io/) | 4 GiB | 14 days |
+| [tmpfile.link](https://tmpfile.link/) | 100 MiB | 7 days |
+| [tmpfiles.org](https://tmpfiles.org/) | 100 MiB | 24 hours |
+| [onlyfiles.com](https://onlyfiles.com/) | 100 MiB | permanent |
+| [gtrxac.fi](http://gtrxac.fi/) | 10 MiB | 1 hour |
+| [qu.ax](https://qu.ax/) | 256 MiB | permanent (default) |
+| [f.ohmu.pw](https://f.ohmu.pw/) | 512 MiB | unknown |
+| [buzzheavier.com](https://buzzheavier.com/) | no limit | 30 downloads / 60 days |
+| [vikingfile.com](https://vikingfile.com/) | no limit | unknown |
+| [termbin](https://termbin.com/) | — | — |
 
 ## usage
 
 ```sh
 $ drop --help
--> use:
--> $ drop <filehost> <file/text> <extra parameters>
+-> usage: drop <filehost> <file> [options]
 
 -> filehost list:
--> temp.sh - limit: 4gib - expires: 3d
--> 0x0.st - limit: 512mib - expires: 30d-1y
--> x0.at - limit: 1024mib - expires: 3d-100d
--> uguu.se - limit: 128mib - expires: 3h
--> catbox.moe - limit: 200mib - expires: 2y (without activity)
--> file.io - limit: 4gib - expires: 14d
--> tmpfile.link - limit: 100mib - expires: 7d
--> onlyfile.com - limit: 100mib - expires: no
--> termbin
+->   temp.sh          limit: 4 GiB    expires: 3d
+->   0x0.st           limit: 512 MiB  expires: 30d–1y
+->   x0.at            limit: 1 GiB    expires: 3d–100d
+->   uguu.se          limit: 128 MiB  expires: 3h
+->   catbox.moe       limit: 200 MiB  expires: 2y (without activity)
+->   file.io          limit: 4 GiB    expires: 14d
+->   tmpfile.link     limit: 100 MiB  expires: 7d
+->   tmpfiles.org     limit: 100 MiB  expires: 24h
+->   onlyfiles.com    limit: 100 MiB  expires: permanent
+->   gtrxac.fi        limit: 10 MiB   expires: 1h
+->   qu.ax            limit: 256 MiB  expires: permanent (default)
+->   f.ohmu.pw        limit: 512 MiB  expires: unknown
+->   buzzheavier.com  limit: none     expires: 30 downloads / 60 days
+->   vikingfile.com   limit: none     expires: unknown
+->   termbin
 
-# Upload to a service
-$ drop catbox.moe config
--> https://files.catbox.moe/rgcylr
-$ drop temp.sh config
-  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
-                                 Dload  Upload  Total   Spent   Left   Speed
-100 165.1k 100     28 100 165.1k     18 109.5k   00:01   00:01         154.6k
--> https://temp.sh/Wwovx/config
-$
+-> run 'drop <filehost> --help' for service-specific options.
+
+# Upload a file
+$ drop catbox.moe photo.png
+-> https://files.catbox.moe/abc123.png
+
+$ drop vikingfile.com archive.zip
+-> https://vikingfile.com/f/TPRSfLvcIu
+
+# See per-service options
+$ drop 0x0.st --help
+-> $ drop 0x0.st <file>                                        upload file
+-> $ drop 0x0.st <url>  --remote-url                           upload from URL
+-> ...
 
 # See version
 $ drop --version
 -> drop 0.2-rc3
-$
 ```
 
 ## todo
 
 - [ ] add more hostings
-- [ ] further develop the hosting for catbox.moe
+- [ ] further develop catbox.moe (albums, account uploads)
 
 ## license
 
