@@ -66,7 +66,7 @@ $ drop 0x0.st --help
 
 # See version
 $ drop --version
--> drop 0.2-rc3
+-> drop 0.3
 ```
 
 ## todo
